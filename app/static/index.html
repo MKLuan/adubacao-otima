@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adubo Ótimo · dose econômica de NPK no feijão-caupi</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <div>
+      <h1>Adubo Ótimo</h1>
+      <p>Dose econômica de NPK no feijão-caupi · derivadas, SymPy e dados reais da Embrapa</p>
+    </div>
+    <nav aria-label="Seções">
+      <a href="#calculadora">Calculadora</a>
+      <a href="#solucao">Como a solução foi escolhida</a>
+      <a href="#sensibilidade">Sensibilidade</a>
+      <a href="#dados">Dados</a>
+      <a href="#validacao">Validação</a>
+      <a href="#historico">Histórico</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="card persona" id="persona">
+    <h2>Para quem é este sistema</h2>
+    <p><strong>Seu Raimundo</strong> (persona fictícia) é agricultor familiar na comunidade de Jagarajó, em Ponta de Pedras (Marajó, PA), e planta feijão-caupi BR-3 Tracuateua em terra firme.
+      <strong>A dor:</strong> ele aduba "pelo costume" e não sabe se o último saco de adubo compensa; quando o preço do adubo sobe, não sabe quanto reduzir a dose.
+      <strong>Sucesso para ele:</strong> maior lucro bruto por hectare, menos adubo desperdiçado e uma decisão que ele entenda em menos de um minuto.</p>
+  </section>
+
+  <section class="card" id="calculadora">
+    <h2>1. Calculadora de dose ótima</h2>
+    <form id="form" class="form-grade" novalidate>
+      <label>Preço do feijão (R$/kg)
+        <input id="py" type="number" step="0.01" min="0.01" value="1.33" inputmode="decimal" required>
+      </label>
+      <label>Preço do adubo NPK (R$/kg)
+        <input id="px" type="number" step="0.01" min="0" value="1.00" inputmode="decimal" required>
+      </label>
+      <label>Custo de colheita (R$/kg) <span class="dica">opcional</span>
+        <input id="ch" type="number" step="0.01" min="0" value="0" inputmode="decimal">
+      </label>
+      <label>Curva de produtividade
+        <select id="modelo">
+          <option value="artigo">Equação publicada no artigo</option>
+          <option value="ajustado">Ajustada aos dados da seção "Dados"</option>
+        </select>
+      </label>
+      <button type="submit" class="btn">Calcular e salvar</button>
+    </form>
+    <div id="erro" class="alerta erro" role="alert" hidden></div>
+
+    <div id="resultado" hidden>
+      <div id="recomendacao" class="recomendacao" aria-live="polite"></div>
+      <div class="kpis">
+        <div class="kpi"><span>Dose econômica ótima</span><strong id="k-dose">–</strong><small>kg/ha</small></div>
+        <div class="kpi"><span>Produtividade esperada</span><strong id="k-prod">–</strong><small>kg/ha</small></div>
+        <div class="kpi"><span>Lucro bruto esperado</span><strong id="k-lucro">–</strong><small>R$/ha</small></div>
+        <div class="kpi"><span>Dose de máxima produção</span><strong id="k-tec">–</strong><small>kg/ha</small></div>
+        <div class="kpi"><span>Lucro a mais que a dose técnica</span><strong id="k-ganho">–</strong><small>R$/ha</small></div>
+      </div>
+      <div class="graficos">
+        <figure><figcaption>Lucro bruto L(x) por hectare</figcaption><div id="g-lucro" class="chart"></div></figure>
+        <figure><figcaption>Produtividade Y(x) e pontos do ensaio</figcaption><div id="g-prod" class="chart"></div></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="solucao">
+    <h2>2. Como a solução foi escolhida</h2>
+    <p class="muted">Justificativa matemática passo a passo (1ª e 2ª derivadas, fronteira e conferência numérica), gerada com SymPy para os valores informados acima.</p>
+    <ol id="passos" class="passos"><li class="muted">Calcule uma dose para ver a justificativa.</li></ol>
+    <table class="tabela" id="t-fronteira" hidden>
+      <caption>Candidatos a máximo no domínio fechado</caption>
+      <thead><tr><th>Dose x (kg/ha)</th><th>Lucro L(x) (R$/ha)</th><th class="texto">Origem</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card" id="sensibilidade">
+    <h2>3. Sensibilidade: e se o preço do adubo mudar?</h2>
+    <p class="muted">Mova o controle para explorar preços do adubo. Este modo <strong>não salva</strong> no histórico.</p>
+    <div class="slider-linha">
+      <label for="slider-px">Preço do adubo: <strong id="slider-valor">R$ 1,00</strong>/kg</label>
+      <input id="slider-px" type="range" min="0.2" max="4" step="0.05" value="1">
+    </div>
+    <p id="sens-texto" class="destaque"></p>
+    <table class="tabela" id="t-cenarios">
+      <thead><tr><th>Preço do adubo (R$/kg)</th><th>Razão Px/m</th><th>Dose ótima (kg/ha)</th><th>Lucro bruto (R$/ha)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card" id="dados">
+    <h2>4. Dados do ensaio (armazenados em SQLite)</h2>
+    <p class="muted">Dados originais: Rodrigues &amp; Teixeira (2007), Embrapa. Você pode acrescentar linhas, importar um CSV e exportar. A curva "ajustada" usa estes dados.</p>
+    <table class="tabela" id="t-dados">
+      <thead><tr><th>Dose (kg/ha)</th><th>Produtividade (kg/ha)</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <form id="form-dado" class="linha-form">
+      <label>Dose (kg/ha)<input id="d-dose" type="number" step="any" min="0" required></label>
+      <label>Produtividade (kg/ha)<input id="d-prod" type="number" step="any" min="0" required></label>
+      <button class="btn secundario" type="submit">Adicionar linha</button>
+    </form>
+    <div class="linha-form">
+      <label>Importar CSV (dose,produtividade)<input id="arq" type="file" accept=".csv,text/csv"></label>
+      <label>Modo
+        <select id="modo-imp"><option value="substituir">Substituir dados</option><option value="acrescentar">Acrescentar</option></select>
+      </label>
+      <button id="btn-importar" class="btn secundario" type="button">Importar</button>
+      <a class="btn secundario" href="/api/dados/exportar" download>Exportar CSV</a>
+      <button id="btn-restaurar" class="btn ghost" type="button">Restaurar dados do artigo</button>
+    </div>
+    <div id="msg-dados" class="alerta" hidden></div>
+  </section>
+
+  <section class="card" id="validacao">
+    <h2>5. Validação com dados reais</h2>
+    <div id="valid-corpo"><p class="muted">Carregando…</p></div>
+  </section>
+
+  <section class="card" id="historico">
+    <h2>6. Histórico de cenários</h2>
+    <div class="linha-form">
+      <a class="btn secundario" href="/api/historico/exportar" download>Exportar histórico (CSV)</a>
+      <button id="btn-limpar" class="btn ghost" type="button">Apagar histórico</button>
+    </div>
+    <table class="tabela" id="t-hist">
+      <thead><tr><th>#</th><th class="texto">Quando (UTC)</th><th class="texto">Curva</th><th>Py</th><th>Px</th><th>Dose ótima</th><th>Lucro</th><th class="texto">Decisão</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  <p>Referência: RODRIGUES, J. E. L. F.; TEIXEIRA, R. N. G. <em>Adubação NPK em feijão-caupi BR-3 Tracuateua, no Município de Ponta de Pedras</em>. Belém: Embrapa Amazônia Oriental, 2007. (Comunicado Técnico, 191)</p>
+  <p>Projeto acadêmico · Resolução Diferencial de Problemas · Licença MIT</p>
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
